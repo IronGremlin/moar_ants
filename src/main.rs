@@ -26,7 +26,6 @@ use bevy_inspector_egui::quick::*;
 use bevy_nine_slice_ui::*;
 use bevy_prng::WyRand;
 use bevy_rand::prelude::*;
-use bevy_spatial::{AutomaticUpdate, SpatialStructure};
 use colony::ColonyPlugin;
 use food::FoodPlugin;
 use gametimer::GameTimerPlugin;
@@ -38,7 +37,7 @@ use ui::{CreditsPlugin, GamefieldUI, MainMenuUI, SettingsMenuPlugin, UpgradePlug
 
 fn main() {
     let mut app = App::new();
-        app.insert_resource(AssetMetaCheck::Never)
+    app.insert_resource(AssetMetaCheck::Never)
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {
@@ -65,14 +64,7 @@ fn main() {
         .add_event::<SoundScape>()
         .init_resource::<VolumeSettings>()
         .init_resource::<DisplaySettings>()
-        .add_plugins(
-            AutomaticUpdate::<SpatialMarker>::new()
-                .with_spatial_ds(SpatialStructure::KDTree2)
-                .with_frequency(Duration::from_secs_f32(0.5)),
-        )
-        .add_plugins(
-            AutomaticUpdate::<AntSpatialMarker>::new().with_spatial_ds(SpatialStructure::KDTree2),
-        )
+        .add_plugins(nav::SpatialTree)
         .add_plugins((
             AppSettingsPlugin,
             MainMenuUI,
@@ -94,9 +86,7 @@ fn main() {
         .configure_sets(
             Startup,
             (
-                (
-                    InitializationPhase::LoadConfigurations,
-                ),
+                (InitializationPhase::LoadConfigurations,),
                 (
                     InitializationPhase::InitializeDisplay,
                     InitializationPhase::InitializeAudio,
@@ -125,8 +115,7 @@ fn main() {
         |bytes: &[u8], _path: String| { Font::try_from_bytes(bytes.to_vec()).unwrap() }
     );
 
-
-        app.run();
+    app.run();
 }
 
 #[derive(Resource, Default)]
@@ -203,7 +192,6 @@ fn boot_camera(
     };
     win.resizable = !display_settings.fullscreen
 }
-
 
 fn start_game(mut sim_state: ResMut<NextState<SimState>>, current_sim_state: Res<State<SimState>>) {
     if matches!(current_sim_state.get(), SimState::MenuOpenedWhilePaused) {

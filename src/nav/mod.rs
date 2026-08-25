@@ -1,7 +1,9 @@
 pub mod scentmap;
 pub mod spatial_helper;
+mod spatial_tree;
 
 pub use spatial_helper::DistanceAwareQuery;
+pub use spatial_tree::SpatialTree;
 
 pub use scentmap::ScentMapPlugin;
 

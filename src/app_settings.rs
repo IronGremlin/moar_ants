@@ -1,15 +1,14 @@
 use bevy::ecs::system::{Resource, SystemParam};
 use bevy::window::WindowMode;
 use bevy::{prelude::*, window::PrimaryWindow, winit::WinitWindows};
-use bevy_persistent::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 use crate::InitializationPhase;
 
 pub struct AppSettingsPlugin;
 impl Plugin for AppSettingsPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<UserSettings>();
         app.add_systems(
             Startup,
             (
@@ -191,58 +190,14 @@ impl Default for VolumeSettings {
 
 #[derive(SystemParam)]
 pub struct ApplicationSettings<'w> {
-    user_settings: ResMut<'w, Persistent<UserSettings>>,
+    user_settings: ResMut<'w, UserSettings>,
     volume_settings: Res<'w, VolumeSettings>,
     display_settings: Res<'w, DisplaySettings>,
 }
 impl ApplicationSettings<'_> {
-    pub fn save_app_settings(&mut self) {
-        //AFAICT this is a false positive on this lint error
-        #[allow(unused_mut)]
-        let mut da_settings = self.user_settings.get_mut();
-        let UserSettings::V1 {
-            display_first_time_help,
-            ..
-        } = da_settings;
-        *da_settings = UserSettings::V1 {
-            global_volume: self.volume_settings.global_user_setting,
-            sfx_volume: self.volume_settings.sfx_user_setting,
-            music_volume: self.volume_settings.music_user_setting,
-            resolution: self.display_settings.resolution,
-            fullscreen: self.display_settings.fullscreen,
-            display_first_time_help: *display_first_time_help,
-        };
-
-        self.user_settings
-            .persist()
-            .expect("failed to persist user supplied settings");
-    }
+    pub fn save_app_settings(&mut self) {}
     #[allow(dead_code)]
-    pub fn register_introductory_help(&mut self) {
-        //AFAICT this is a false positive on this lint error
-        #[allow(unused_mut)]
-        let mut da_settings = self.user_settings.get_mut();
-        let UserSettings::V1 {
-            global_volume,
-            sfx_volume,
-            music_volume,
-            fullscreen,
-            resolution,
-            ..
-        } = da_settings;
-        *da_settings = UserSettings::V1 {
-            global_volume: *global_volume,
-            sfx_volume: *sfx_volume,
-            music_volume: *music_volume,
-            resolution: *resolution,
-            fullscreen: *fullscreen,
-            display_first_time_help: false,
-        };
-
-        self.user_settings
-            .persist()
-            .expect("failed to persist user supplied settings");
-    }
+    pub fn register_introductory_help(&mut self) {}
 }
 
 fn volume_changed(settings: Res<VolumeSettings>) -> bool {
@@ -286,18 +241,17 @@ fn populate_display_settings_changes(
     let targety = display_settings.resolution.1;
 
     if let Some((rx, _ry)) = screen_size {
-
         let nativex = if cfg!(target_arch = "wasm32") {
             // Ok, so, finally figured this out - sort of.
             // The 'scale factor' on this Window seems to be representing the scale of logical browser pixels to wininit's ideas about logcial WASM canvas pixels.
-            
+
             // Asking for the physical size of the canvas gives us an answer in pixel units that the browser does not understand and that we cannot
             // sanely map to and from with the information we have available.
 
             // But that's OK, because we're sort of stuck rendering with the browser's idea of logical pixel size anyway.
             // So, rather than asking for the viewport resolution and setting our scale factor accordingly, we're sort of forced to let the browser and OS dictate how we're going to scale.
             // Because of this, we're just going to lock everything in the browser to 1280x720 - which is kind of what we're doing for the desktop client anyway, but in reverse.
-        
+
             1280. * actual_scale_factor.unwrap_or(1.0) as f32
         } else {
             rx as f32
@@ -331,23 +285,5 @@ fn populate_display_settings_changes(
     };
 }
 
-fn initialize_persistent_app_settings(mut commands: Commands) {
-    let cfg_dir = dirs::config_dir()
-        .map(|dir| dir.join("moar_ants"))
-        .unwrap_or(Path::new("local").join("configuration"));
-    commands.insert_resource(
-        Persistent::<UserSettings>::builder()
-            .name("user settings")
-            .format(StorageFormat::Json)
-            .path(cfg_dir.join("player_settings.json"))
-            .default(UserSettings::default())
-            .build()
-            .expect("failed to initialize player settings"),
-    );
-}
-fn load_app_settings(mut commands: Commands, mut user_settings: ResMut<Persistent<UserSettings>>) {
-    user_settings.migrate();
-    user_settings.persist().expect("settings migration error");
-    commands.insert_resource::<VolumeSettings>(user_settings.volume_settings());
-    commands.insert_resource::<DisplaySettings>(user_settings.display_settings());
-}
+fn initialize_persistent_app_settings(mut commands: Commands) {}
+fn load_app_settings(mut commands: Commands, user_settings: Res<UserSettings>) {}

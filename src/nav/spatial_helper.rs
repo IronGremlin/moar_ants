@@ -5,7 +5,8 @@ use bevy::{
     },
     prelude::*,
 };
-use bevy_spatial::{kdtree::KDTree2, SpatialAccess};
+
+use crate::nav::spatial_tree::KdTreeRes;
 
 #[derive(SystemParam)]
 pub struct DistanceAwareQuery<'w, 's, Comp, Q, F = ()>
@@ -15,7 +16,7 @@ where
     Comp: Component,
 {
     all_t: Query<'w, 's, Q, (F, With<Comp>)>,
-    space: Res<'w, KDTree2<Comp>>,
+    space: Res<'w, KdTreeRes<Comp>>,
 }
 #[allow(dead_code)]
 impl<'w, 's, Comp, Q, F> DistanceAwareQuery<'w, 's, Comp, Q, F>
@@ -37,9 +38,10 @@ where
     > {
         let spacevec: Vec<Entity> = self
             .space
-            .within_distance(loc, distance)
+            .tree
+            .within_radius_by(&[loc.x, loc.y], distance, |item, k| item.1[k])
             .iter()
-            .filter_map(|(_, x)| *x)
+            .map(|(e, _)| *e)
             .collect();
 
         self.all_t.iter_many(spacevec)
@@ -52,9 +54,10 @@ where
     ) -> QueryManyIter<'_, 's, Q, (F, With<Comp>), <Vec<Entity> as IntoIterator>::IntoIter> {
         let spacevec: Vec<Entity> = self
             .space
-            .within_distance(loc, distance)
+            .tree
+            .within_radius_by(&[loc.x, loc.y], distance, |item, k| item.1[k])
             .iter()
-            .filter_map(|(_, x)| *x)
+            .map(|(e, _)| *e)
             .collect();
 
         self.all_t.iter_many_mut(spacevec)
